@@ -1,9 +1,7 @@
-// 제작 가이드 PPT 생성. 사용: npm install pptxgenjs && node tools/make_deck.js  (프로젝트 루트에서)
+// 제작 가이드 PPT 생성 (v1.2). 사용: PPTX_SKILL=<pptx 스킬 경로> node tools/make_deck.js  (프로젝트 루트에서)
 const pptxgen = require("pptxgenjs");
 const path = require("path");
-// 테마 색을 PPT 테마에 기록하는 보조 스크립트(선택). 없으면 기본 테마 색으로 저장됩니다.
-let applyTheme = async () => {};
-try { if (process.env.PPTX_SKILL) ({ applyTheme } = require(process.env.PPTX_SKILL + "/scripts/apply_theme.js")); } catch (e) {}
+const { applyTheme } = require(process.env.PPTX_SKILL + "/scripts/apply_theme.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const P = (f) => path.join(ROOT, f);
@@ -124,7 +122,7 @@ pres.addSection({ title: "개요" });
   txt(s, "월침·일침", { x: 0.8, y: 2.0, w: 6.0, h: 0.9, fontSize: 44, bold: true, color: C.background1, fontFace: THEME.headFontFace });
   txt(s, "e-Paper 캘린더", { x: 0.8, y: 2.85, w: 6.0, h: 0.9, fontSize: 44, bold: true, color: C.background1, fontFace: THEME.headFontFace });
   txt(s, "제작 가이드 · 기술 자료", { x: 0.8, y: 3.95, w: 6.0, h: 0.5, fontSize: 22, color: C.background2 });
-  txt(s, "ESP32-C3 SuperMini + Waveshare 7.5\" e-Paper HAT (B)\n펌웨어 v1.0 · 2026-11-21", { x: 0.8, y: 5.6, w: 6.0, h: 0.8, fontSize: 14, color: C.background2 });
+  txt(s, "ESP32-C3 SuperMini + Waveshare 7.5\" e-Paper HAT (B)\n펌웨어 v1.2 · 2026-12-04", { x: 0.8, y: 5.6, w: 6.0, h: 0.8, fontSize: 14, color: C.background2 });
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 6.95, y: 1.55, w: 5.75, h: 3.65, rectRadius: 0.06, fill: { color: C.background1 }, line: { color: C.background1 }, objectName: nm("frame") });
   s.addImage({ path: P("docs/images/preview_2026-11-21.png"), x: 7.05, y: 1.65, w: 5.55, h: 3.33, altText: "캘린더 화면 미리보기 (2026-11-21)", objectName: nm("preview") });
   txt(s, "화면 미리보기 (PC 근사 렌더링)", { x: 6.95, y: 5.35, w: 5.75, h: 0.3, fontSize: 11, color: C.background2, align: "right" });
@@ -153,6 +151,49 @@ pres.addSection({ title: "개요" });
 }
 
 // =========================================================
+// 2-1. 화면 스타일 두 가지
+// =========================================================
+{
+  const s = content("화면 스타일은 두 가지 (CAL_STYLE)", "개요");
+  const cols = [
+    ["docs/images/preview_2026-11-21.png", "CAL_STYLE 0 · 기존 (기본)", "FreeSans 글꼴과 매끈한 선. 큰 날짜는 고해상도 전용 글꼴(BigDigits, 높이 약 102 px)"],
+    ["docs/images/preview_dot_2026-11-21.png", "CAL_STYLE 1 · 도트 매트릭스 (옵션)", "200×120 논리 화면을 4 px 둥근 점으로. 선·글자는 점 2개 굵기, 일 숫자는 3×5 점"],
+  ];
+  cols.forEach(([f, t1, t2], i) => {
+    const x = 0.5 + i * 6.3;
+    s.addShape(pres.shapes.RECTANGLE, { x, y: 1.45, w: 6.0, h: 3.6, fill: { color: C.background1 }, line: { color: "D5DAE1", width: 1 }, objectName: nm("frame") });
+    imgFit(s, f, x + 0.05, 1.5, 5.9, 3.5, 800, 480, t1);
+    txt(s, t1, { x, y: 5.2, w: 6.0, h: 0.4, fontSize: 16, bold: true, color: i === 0 ? C.accent1 : C.text2 });
+    txt(s, t2, { x, y: 5.6, w: 6.0, h: 0.6, fontSize: 13, color: C.accent3 });
+  });
+  txt(s, "다이얼 구성(일 칸 링, 월 숫자, 월침·일침, 오늘 칸 반전)은 두 스타일이 같습니다. config.h의 CAL_STYLE 값만 바꿔 다시 업로드하면 됩니다.", { x: 0.5, y: 6.3, w: 12.3, h: 0.4, fontSize: 12, color: C.accent3 });
+}
+
+// =========================================================
+// 2-2. 버전 이력
+// =========================================================
+{
+  const s = content("v1.2까지 바뀐 점", "개요");
+  const vs = [
+    ["v1.0", "11-24", "기본 기능", "월침·일침 다이얼, 자정 갱신 + 주 1회 NTP, RTC 오차 학습, QR Wi-Fi 설정, 서버 공휴일, GPL 고지"],
+    ["v1.1", "11-30", "도트 스타일 · 버튼 안내", "도트 매트릭스(CAL_STYLE 1, 옵션), 버튼 기상 시 Updating 화면, 31일 칸·안내 화면·메모리 부족 버그 수정. 기본은 기존 스타일"],
+    ["hires", "12-03", "매끈한 큰 날짜", "BigDigits.h 고해상도 숫자 글꼴(BIG_DATE_HIRES 1). Wi-Fi 없는 테스트 모드(OFFLINE_TEST) 추가, 배포는 정상 모드"],
+    ["v1.2", "12-04", "Wi-Fi 설정 화면 개선", "대기 중 절전 안 함, 3분 무입력 시 달력으로 전환, Wi-Fi 접속 정보는 항상 저장하고 지우지 않음"],
+  ];
+  seg(s, 0.9, 1.75, 0.9, 6.35, false);
+  vs.forEach((v, i) => {
+    const y = 1.5 + i * 1.25, last = i === vs.length - 1;
+    badge(s, 0.67, y + 0.1, String(i + 1), last ? C.accent1 : C.accent2);
+    card(s, 1.4, y, 11.4, 1.05, last ? "FDECEC" : undefined);
+    txt(s, v[0], { x: 1.6, y: y + 0.12, w: 1.3, h: 0.4, fontSize: 20, bold: true, color: last ? C.accent1 : C.text2 });
+    txt(s, "2026-" + v[1], { x: 1.6, y: y + 0.58, w: 1.4, h: 0.3, fontSize: 11, color: C.accent3 });
+    txt(s, v[2], { x: 3.1, y: y + 0.12, w: 9.5, h: 0.35, fontSize: 15, bold: true });
+    txt(s, v[3], { x: 3.1, y: y + 0.5, w: 9.5, h: 0.5, fontSize: 12, color: C.text1 });
+  });
+  s.addNotes("자세한 변경 내용은 CHANGES_v1.2.txt와 README.md의 버전 이력 표에 있습니다.");
+}
+
+// =========================================================
 // 3. 장치 스펙
 // =========================================================
 {
@@ -165,11 +206,12 @@ pres.addSection({ title: "개요" });
     ["화면 갱신", "하루 1회 전체 갱신 (공식 26 s, 라이브러리 설정 약 18 s)"],
     ["시간 유지", "deep sleep + 내부 RTC, 주 1회 NTP 동기화 + RTC 오차율 학습 보정"],
     ["공휴일", "내장 표 2026~2040 + 월 1회 한국천문연구원 특일 API 갱신(선택)"],
-    ["입력", "사이드 버튼 1개 (GPIO5): 짧게 = 동기화·갱신, 3초 = Wi-Fi 설정"],
+    ["입력", "사이드 버튼 1개 (GPIO5): 짧게 = Updating 안내 후 동기화·갱신, 3초 = Wi-Fi 설정"],
     ["전원", "18650 Li-ion 1셀 + TP4056 충전/보호 모듈 (USB-C 충전)"],
     ["예상 배터리 수명", "약 2년 내외 (3000 mAh, 대기 전류 50 µA 이하 기준)"],
     ["외형 (개념 설계)", "196 × 136 × 30 mm, 3D 프린팅 (PETG/PLA)"],
-  ], { x: 0.5, y: 1.45, w: 12.3, colW: [2.6, 9.7], rowH: 0.42, fontSize: 13 });
+    ["펌웨어", "v1.2 (2026-12-04) · ESP32 Arduino core 3.3.x로 빌드 (4.0 불가)"],
+  ], { x: 0.5, y: 1.45, w: 12.3, colW: [2.6, 9.7], rowH: 0.4, fontSize: 13 });
 }
 
 // =========================================================
@@ -193,8 +235,8 @@ pres.addSection({ title: "개요" });
   });
   txt(s, "깨어나는 다른 경우", { x: 0.5, y: 4.55, w: 6, h: 0.4, fontSize: 18, bold: true, color: C.text2 });
   const other = [
-    ["버튼 짧게", "즉시 시간 동기화 + 화면 갱신 (수동 새로고침)"],
-    ["버튼 3초", "Wi-Fi 설정 모드 — 화면에 QR 코드 표시, 10분 후 자동 절전"],
+    ["버튼 짧게", "\"Updating...\" 안내 화면 → 시간 동기화 → 캘린더 갱신 (전체 갱신 2회, 약 40초)"],
+    ["버튼 3초", "Wi-Fi 설정 모드 — QR 코드 표시, 절전 없이 대기, 3분간 조작 없으면 달력으로"],
     ["자정 직전 조기 기상", "23:59:xx에 깨면 화면은 그대로, 남은 몇십 초만 더 잠"],
     ["첫 시간 확보 실패", "안내 화면 표시 후 30분마다 재시도"],
   ];
@@ -333,7 +375,7 @@ pres.addSection({ title: "소프트웨어" });
   const s = content("프로젝트 파일 트리", "소프트웨어");
   card(s, 0.5, 1.4, 5.9, 5.4, C.text1);
   const tree = [
-    "moonclock/",
+    "mantis-epaper-calendar/",
     "├─ EpaperMonthDayClock/   펌웨어",
     "│  ├─ EpaperMonthDayClock.ino",
     "│  ├─ config.h",
@@ -341,20 +383,27 @@ pres.addSection({ title: "소프트웨어" });
     "│  ├─ holiday_server.h",
     "│  ├─ holidays_kr.h",
     "│  ├─ logo_mantis.h",
-    "│  └─ FreeSans14pt_digits.h",
+    "│  ├─ face_dot.h       도트 화면",
+    "│  ├─ FreeSans14pt_digits.h",
+    "│  ├─ BigDigits.h      큰 날짜 글꼴",
+    "│  ├─ ricmoo_qrcode.c/.h  QR 사본",
+    "│  └─ test_time.h      테스트 시각",
     "├─ tools/                 PC용 스크립트",
     "│  ├─ gen_holidays.py",
     "│  ├─ make_gfx_font.py",
     "│  ├─ preview.py / preview_setup.py",
+    "│  ├─ preview_dot/     도트 미리보기",
     "│  ├─ make_diagrams.py",
-    "│  └─ make_deck.js",
+    "│  ├─ make_deck.js",
+    "│  ├─ make_big_digits.ps1",
+    "│  └─ build_offline_test / build_release.ps1",
     "├─ assets/   로고 원본·변환본",
     "├─ docs/     도면·이 문서",
     "├─ LICENSE · THIRD_PARTY_NOTICES.md",
     "├─ platformio.ini",
-    "└─ README.md",
+    "└─ README.md · CHANGES_v1.2.txt",
   ].join("\n");
-  txt(s, tree, { x: 0.75, y: 1.6, w: 5.5, h: 5.0, fontSize: 12, fontFace: "Courier New", color: C.background1 });
+  txt(s, tree, { x: 0.75, y: 1.5, w: 5.5, h: 5.2, fontSize: 10.5, fontFace: "Courier New", color: C.background1 });
   table(s, [
     ["파일", "역할"],
     ["EpaperMonthDayClock.ino", "메인: 기상·보정, NTP, 공휴일 판정, 화면, 버튼, 절전"],
@@ -363,9 +412,13 @@ pres.addSection({ title: "소프트웨어" });
     ["holiday_server.h", "특일 API에서 올해·내년 공휴일 받아 NVS 저장"],
     ["holidays_kr.h", "내장 공휴일 표 2026~2040 (자동 생성)"],
     ["logo_mantis.h", "로고 56×10, 원형 심볼 20×20 비트맵"],
+    ["face_dot.h", "(옵션) 도트 매트릭스 화면, CAL_STYLE 1일 때만 사용"],
     ["FreeSans14pt_digits.h", "월 숫자 글꼴 (18pt의 80%, 자동 생성)"],
-    ["tools/*", "공휴일 표·글꼴·미리보기·도면·이 PPT 생성"],
-  ], { x: 6.7, y: 1.4, w: 6.1, colW: [2.3, 3.8], rowH: 0.5, fontSize: 11 });
+    ["BigDigits.h", "큰 날짜 고해상도 숫자 글꼴 (자동 생성)"],
+    ["ricmoo_qrcode.c/.h", "QR 라이브러리 사본 (이름 충돌 회피)"],
+    ["test_time.h", "테스트 모드 시각 (자동 생성)"],
+    ["tools/*", "표·글꼴·미리보기·도면·PPT·빌드"],
+  ], { x: 6.7, y: 1.4, w: 6.1, colW: [2.2, 3.9], rowH: 0.38, fontSize: 10.5 });
 }
 {
   const s = content("주요 설정 (config.h)", "소프트웨어");
@@ -375,14 +428,18 @@ pres.addSection({ title: "소프트웨어" });
     ["HOLIDAY_API_KEY", "\"\"", "공휴일 API 키 기본값. 설정 화면에서도 입력 가능"],
     ["SYNC_INTERVAL_SEC", "7일", "NTP 동기화 주기"],
     ["WAKE_MARGIN_SEC", "30", "매일 00:00:30에 기상"],
-    ["SETUP_PORTAL_TIMEOUT_SEC", "600", "설정 모드 대기 10분 후 절전"],
+    ["SETUP_PORTAL_TIMEOUT_SEC", "180", "설정 대기 3분 (조작하면 다시 3분), 초과 시 달력 화면. 대기 중 절전 안 함"],
     ["PIN_USER_BTN / USER_BTN_LONG_MS", "5 / 3000", "사이드 버튼 핀, 길게 누름 기준 (ms)"],
     ["PIN_EPD_*", "4,6,7,1,10,3,0", "SCK, MOSI, CS, DC, RST, BUSY, PWR"],
     ["EPD_PANEL_V2", "1", "1 = 800×480 (V2/V3), 0 = 구형 640×384"],
     ["MONTH_HAND_SMOOTH", "0", "0 = 월침을 해당 월에 고정"],
     ["MONTH_INVERT_CURRENT", "0", "1 = 이번 달 숫자 반전 표시"],
+    ["CAL_STYLE", "0", "0 = 기존 스타일, 1 = 도트 매트릭스 (옵션)"],
+    ["BIG_DATE_HIRES", "1", "1 = 큰 날짜 고해상도 글꼴(BigDigits.h), 0 = 24pt 3배 확대"],
+    ["BUTTON_BUSY_SCREEN", "1", "1 = 버튼으로 깨우면 Updating 안내 화면 먼저 표시 (전체 갱신 1회 추가)"],
     ["DEBUG_SERIAL", "1", "시리얼 로그. 실제 사용 시 0 권장"],
-  ], { x: 0.5, y: 1.45, w: 12.3, colW: [3.9, 1.9, 6.5], rowH: 0.42, fontSize: 12 });
+    ["OFFLINE_TEST", "0", "1 = Wi-Fi 없는 테스트 모드 (빌드 시각으로 시계 설정). 배포는 반드시 0"],
+  ], { x: 0.5, y: 1.4, w: 12.3, colW: [3.9, 1.9, 6.5], rowH: 0.33, fontSize: 11 });
 }
 {
   const s = content("Wi-Fi 설정은 스마트폰으로", "소프트웨어");
@@ -393,13 +450,35 @@ pres.addSection({ title: "소프트웨어" });
     "처음 켜거나 버튼을 3초 누르면 QR 코드 화면이 뜹니다",
     "휴대폰 카메라로 QR을 찍으면 설정용 Wi-Fi(MANTIS-CAL-xxxx)에 바로 접속",
     "설정 페이지에서 [Configure WiFi] → 집 Wi-Fi 선택·비밀번호 → [Save]",
-    "성공하면 Flash에 저장, 바로 시간 동기화 후 캘린더 표시",
+    "[Save] 하면 Flash에 저장 (접속 실패해도 저장), 바로 시간 동기화 후 캘린더 표시",
   ];
   st.forEach((t, i) => {
     badge(s, 7.8, 1.5 + i * 1.0, String(i + 1));
     txt(s, t, { x: 8.45, y: 1.5 + i * 1.0, w: 4.4, h: 0.85, fontSize: 14, valign: "top" });
   });
   txt(s, "설정용 Wi-Fi 이름·비밀번호는 기기 MAC 주소로 만들어 기기마다 다릅니다. 브라우저에서 192.168.4.1로도 접속할 수 있습니다.", { x: 7.8, y: 5.55, w: 5.0, h: 0.9, fontSize: 12, color: C.accent3 });
+}
+
+{
+  const s = content("설정 화면은 3분 기다린 뒤 달력으로 (v1.2)", "소프트웨어");
+  const cards = [
+    ["절전 안 함", "설정 대기 중에는 deep sleep 하지 않고 Wi-Fi 모뎀 절전(WiFi.setSleep(false))도 끕니다. 휴대폰 접속이 끊기지 않습니다.", C.accent2],
+    ["3분 타이머", "SETUP_PORTAL_TIMEOUT_SEC 180. 설정 페이지를 조작하면 타이머가 다시 3분부터 시작합니다.", C.accent2],
+    ["시간 초과 → 달력", "잠들지 않고 저장된 Wi-Fi로 시간 동기화 → 달력 표시 → 평소처럼 자정마다 갱신합니다.", C.accent4],
+    ["접속 정보는 지우지 않음", "[Save] 하면 공유기 접속에 실패해도 NVS \"cfg\"에 저장. 시간 초과·취소 때도 WiFi.disconnect(true, false)로 기존 값 유지.", C.accent4],
+  ];
+  cards.forEach((c, i) => {
+    const col = i % 2, row = Math.floor(i / 2);
+    const x = 0.5 + col * 6.3, y = 1.45 + row * 1.75;
+    card(s, x, y, 6.0, 1.55);
+    s.addShape(pres.shapes.OVAL, { x: x + 0.25, y: y + 0.25, w: 0.3, h: 0.3, fill: { color: c[2] }, line: { color: c[2] }, objectName: nm("dot") });
+    txt(s, c[0], { x: x + 0.7, y: y + 0.18, w: 5.1, h: 0.4, fontSize: 16, bold: true, color: C.text2 });
+    txt(s, c[1], { x: x + 0.7, y: y + 0.65, w: 5.1, h: 0.8, fontSize: 13 });
+  });
+  card(s, 0.5, 5.1, 12.3, 1.55, "FDECEC");
+  txt(s, "예외: 첫 전원에서 아무 입력 없이 3분이 지난 경우", { x: 0.75, y: 5.25, w: 11.8, h: 0.4, fontSize: 15, bold: true, color: C.accent1 });
+  txt(s, "저장된 Wi-Fi도 없고 시각도 모르면 날짜를 알 수 없으므로 \"Wi-Fi not set up\" 안내 화면을 띄우고 버튼을 누를 때까지 잠듭니다. 사이드 버튼을 3초 누르면 설정 화면으로 돌아옵니다. (저장된 Wi-Fi가 있는데 동기화에 실패하면 \"Wi-Fi / time sync failed\" 안내 후 30분마다 재시도)", { x: 0.75, y: 5.7, w: 11.8, h: 0.9, fontSize: 13 });
+  s.addNotes("v1.1까지는 10분 동안 입력이 없으면 Setup timed out 화면을 띄우고 RESET까지 잠들었습니다. v1.2부터는 설정을 시작했다가 그만둬도 달력이 계속 동작합니다.");
 }
 
 // =========================================================
@@ -444,13 +523,13 @@ pres.addSection({ title: "소스 코드 구조" });
     seg(s, 4.0, y + 0.4, 4.6, y + 0.4, false);
   });
   // bottom: resources
-  fnode(s, "proc", 4.6, 5.4, 4.1, 0.5, "logo_mantis.h · FreeSans14pt_digits.h  (그림 · 글꼴)", 11);
+  fnode(s, "proc", 4.6, 5.4, 4.1, 0.5, "logo_mantis.h · FreeSans14pt_digits.h · BigDigits.h", 11);
   seg(s, 6.65, 5.15, 6.65, 5.4, false);
   // right: external libraries
   txt(s, "외부 라이브러리", { x: 9.1, y: 2.05, w: 3.7, h: 0.3, fontSize: 13, bold: true, color: C.text2 });
   const libs = [
     ["GxEPD2 + Adafruit GFX", "e-Paper 그리기"],
-    ["WiFiManager + QRCode", "스마트폰 Wi-Fi 설정"],
+    ["WiFiManager + QRCode(사본)", "스마트폰 Wi-Fi 설정"],
     ["HTTPClient + ArduinoJson", "공휴일 API"],
     ["ESP-IDF (esp32 코어)", "deep sleep · SNTP · NVS"],
   ];
@@ -462,7 +541,7 @@ pres.addSection({ title: "소스 코드 구조" });
     seg(s, 8.7, y + 0.3, 9.1, y + 0.3, false);
   });
   card(s, 0.6, 6.1, 12.2, 0.55);
-  txt(s, "tools/ (PC에서 실행): gen_holidays.py → holidays_kr.h  ·  make_gfx_font.py → FreeSans14pt_digits.h  ·  preview.py / preview_setup.py → 화면 미리보기", { x: 0.8, y: 6.15, w: 11.8, h: 0.45, fontSize: 12, valign: "middle" });
+  txt(s, "tools/ (PC에서 실행): gen_holidays.py → holidays_kr.h  ·  make_gfx_font.py → FreeSans14pt_digits.h  ·  make_big_digits.ps1 → BigDigits.h", { x: 0.8, y: 6.15, w: 11.8, h: 0.45, fontSize: 11, valign: "middle" });
 }
 // ---- setup() 전체 흐름 ----
 {
@@ -474,7 +553,7 @@ pres.addSection({ title: "소스 코드 구조" });
   seg(s, 2.0, 3.05, 2.0, 3.3, true);
   fnode(s, "dec", 0.6, 3.3, 2.8, 1.0, "Wi-Fi 설정\n필요?", 12);
   seg(s, 3.4, 3.8, 3.95, 3.8, true); elabel(s, 3.45, 3.5, "예");
-  fnode(s, "proc", 3.95, 3.4, 2.35, 0.8, "설정 포털 (QR)\nrunSetupPortal()\n10분 초과 시 무기한 절전", 10);
+  fnode(s, "proc", 3.95, 3.4, 2.35, 0.8, "설정 포털 (QR)\nrunSetupPortal()\n3분 무입력 → 달력 흐름", 10);
   fpath(s, [[5.125, 4.2], [5.125, 5.1], [3.4, 5.1]]);
   seg(s, 2.0, 4.3, 2.0, 4.75, true); elabel(s, 2.1, 4.4, "아니오");
   fnode(s, "proc", 0.6, 4.75, 2.8, 0.7, "저장된 공휴일 불러오기\n시간대(KST) 설정", 11);
@@ -518,22 +597,22 @@ pres.addSection({ title: "소스 코드 구조" });
   seg(s, 6.5, 4.25, 7.4, 4.25, false); elabel(s, 6.6, 3.95, "예");
   seg(s, 7.4, 4.25, 7.4, 1.85, false);
   seg(s, 5.2, 4.7, 5.2, 5.0, true); elabel(s, 5.3, 4.7, "아니오");
-  fnode(s, "proc", 3.9, 5.0, 2.6, 0.6, "수동 새로고침\n(바로 동기화 + 갱신)", 11);
+  fnode(s, "proc", 3.9, 5.0, 2.6, 0.6, "수동 새로고침\nUpdating 안내 → 동기화 + 갱신", 10);
   seg(s, 5.2, 5.6, 5.2, 5.95, true);
   seg(s, 2.1, 4.7, 2.1, 5.95, true); elabel(s, 2.2, 5.1, "아니오 (자정 타이머)", 1.8);
   fnode(s, "term", 0.6, 5.95, 5.9, 0.55, "평소 흐름 계속: 동기화 → 화면 갱신 → deep sleep", 12);
   // 포털
   fnode(s, "proc", 7.9, 1.55, 2.9, 0.6, "설정 화면 표시\n(QR 코드 + 안내)", 11);
   seg(s, 9.35, 2.15, 9.35, 2.4, true);
-  fnode(s, "proc", 7.9, 2.4, 2.9, 0.6, "WiFiManager 포털\n(최대 10분)", 11);
+  fnode(s, "proc", 7.9, 2.4, 2.9, 0.6, "WiFiManager 포털 · 절전 안 함\n(3분, 조작하면 다시 3분)", 11);
   seg(s, 9.35, 3.0, 9.35, 3.25, true);
-  fnode(s, "dec", 7.9, 3.25, 2.9, 0.95, "공유기\n접속 성공?", 12);
-  seg(s, 10.8, 3.725, 11.35, 3.725, true); elabel(s, 10.84, 3.45, "아니오", 0.5);
-  fnode(s, "alert", 11.35, 3.2, 1.5, 1.05, "시간 초과 안내\n→ 무기한 절전\n(버튼으로 깨움)", 10);
+  fnode(s, "dec", 7.9, 3.25, 2.9, 0.95, "[Save]\n입력?", 12);
+  seg(s, 10.8, 3.725, 11.35, 3.725, true); elabel(s, 10.84, 3.45, "3분", 0.5);
+  fnode(s, "alert", 11.35, 3.0, 1.5, 1.45, "저장값 유지\n→ 달력 화면\n(Wi-Fi·시각 모두\n없으면 안내 후\n버튼 대기)", 9);
   seg(s, 9.35, 4.2, 9.35, 4.5, true); elabel(s, 9.45, 4.2, "예");
-  fnode(s, "ok", 7.9, 4.5, 2.9, 0.75, "SSID · 비밀번호 · API 키\nNVS에 저장", 11);
+  fnode(s, "ok", 7.9, 4.5, 2.9, 0.75, "SSID · 비밀번호 · API 키 NVS 저장\n(공유기 접속 실패해도 저장)", 11);
   fpath(s, [[9.35, 5.25], [9.35, 6.225], [6.5, 6.225]]);
-  txt(s, "관련 함수\nrunSetupPortal()\nrenderSetupScreen()\ncfgSave()", { x: 11.0, y: 4.55, w: 1.85, h: 1.1, fontSize: 10, color: C.accent3 });
+  txt(s, "관련 함수\nrunSetupPortal()\nrenderSetupScreen()\ncfgSave()", { x: 11.0, y: 4.65, w: 1.85, h: 1.1, fontSize: 10, color: C.accent3 });
 }
 // ---- NTP 동기화 + RTC 보정 ----
 {
@@ -596,6 +675,32 @@ pres.addSection({ title: "소스 코드 구조" });
     { text: "각도: 12시 = 0°, 시계 방향. 일 = d × 360/31, 월 = m × 30", options: { bullet: true } },
   ], { x: 7.2, y: 5.0, w: 5.6, h: 1.6, fontSize: 12, paraSpaceAfter: 3 });
 }
+// ---- 도트 스타일 그리기 ----
+{
+  const s = content("(옵션) 도트 스타일: face_dot.h", "소스 코드 구조");
+  fnode(s, "term", 0.6, 1.45, 3.6, 0.5, "dotface::drawAll(t, syncOk)", 12);
+  seg(s, 0.9, 1.95, 0.9, 6.0, false);
+  const items = [
+    [2.2, 0.75, "Canvas (Adafruit_GFX 상속)", "200×120 논리 화면, 1바이트/픽셀 = 24 KB. 그릴 때만 힙에 잡고 해제"],
+    [3.1, 1.25, "논리 화면에 그리기", "테두리 2점 굵기 · 오늘 칸 반전 · 일 숫자 3×5 · 월 숫자 5×7 굵게\n바늘 fillTriangle 2개 · 오른쪽 패널 (연도 ×2, 큰 날짜 ×5)"],
+    [4.5, 0.75, "blit()", "논리 픽셀 1개 → 4×4 점(모서리 뺀 둥근 점)으로 실제 화면에"],
+    [5.4, 0.75, "dotface::drawBusy()", "도트 스타일의 버튼 기상 안내 화면 (기존 스타일은 renderNotice)"],
+  ];
+  items.forEach(([y, h, t1, t2]) => {
+    seg(s, 0.9, y + 0.25, 1.25, y + 0.25, true);
+    card(s, 1.25, y, 5.6, h);
+    txt(s, t1, { x: 1.45, y: y + 0.08, w: 5.2, h: 0.3, fontSize: 13, bold: true, color: C.text2 });
+    txt(s, t2, { x: 1.45, y: y + 0.4, w: 5.2, h: h - 0.45, fontSize: 11 });
+  });
+  imgFit(s, "docs/images/preview_dot_2026-11-21.png", 7.2, 1.45, 5.6, 3.4, 800, 480, "도트 매트릭스 스타일 화면 (CAL_STYLE 1)");
+  txt(s, [
+    { text: "좌표 기준 (논리 픽셀, ×4 = 실제)", options: { bold: true, breakLine: true } },
+    { text: "논리 화면 200 × 120 · 시계 중심 (60, 60) · R = 59, 일 칸 안쪽 45", options: { bullet: true, breakLine: true } },
+    { text: "월 숫자 반지름 35 · 오른쪽 패널 x 126 ~ 198", options: { bullet: true, breakLine: true } },
+    { text: "글꼴은 GFX 기본 5×7만 사용 (추가 Flash 거의 없음)", options: { bullet: true, breakLine: true } },
+    { text: "미리보기: tools/preview_dot/ 에서 face_dot.h를 PC로 컴파일", options: { bullet: true } },
+  ], { x: 7.2, y: 5.0, w: 5.6, h: 1.6, fontSize: 12, paraSpaceAfter: 3 });
+}
 // ---- 공휴일 판정 ----
 {
   const s = content("빨간 날 판정: isRedDay()", "소스 코드 구조");
@@ -648,11 +753,11 @@ pres.addSection({ title: "소스 코드 구조" });
     ["syncTimeWithNtp()", "Wi-Fi + NTP, 오차율 학습, 공휴일 갱신"],
     ["sleepUntilNextMidnight()", "다음 00:00:30까지 잠들기"],
     ["deepSleepRealSeconds()", "오차율을 반영한 타이머로 잠들기"],
-    ["deepSleepForever()", "버튼·RESET으로만 깨는 절전"],
+    ["deepSleepForever()", "버튼·RESET으로만 깨는 절전 (Wi-Fi not set up)"],
     ["prepareDeepSleep()", "버튼 기상 설정, 패널 전원 OFF 유지"],
     ["userButtonLongPress()", "버튼 3초 누름 판정"],
     ["bootButtonRequested()", "RESET 후 BOOT 1초 판정 (예비)"],
-    ["runSetupPortal()", "QR 화면 + WiFiManager 설정 포털"],
+    ["runSetupPortal()", "QR 화면 + 설정 포털 (3분, 절전 안 함)"],
   ], { x: 0.5, y: 1.8, w: 6.0, colW: [2.65, 3.35], rowH: 0.42, fontSize: 11 });
   txt(s, "화면 · 데이터", { x: 6.8, y: 1.4, w: 6, h: 0.35, fontSize: 15, bold: true, color: C.text2 });
   table(s, [
@@ -677,9 +782,9 @@ pres.addSection({ title: "소스 코드 구조" });
       "lastSyncEpoch  마지막 동기화 시각", "clockRatio  RTC 오차율 (학습값)", "sleepStartUs / plannedSleepUs  잠든 시점·타이머",
       "lastDrawnYmd  마지막으로 그린 날짜", "syncFailCount  연속 동기화 실패 수", "lastDrawnSyncOk / errorShown  화면 상태"]],
     ["NVS (플래시)", "배터리를 빼도 유지 · 업로드해도 유지", C.accent4, [
-      "\"cfg\": ssid · pass · apikey", "   → Wi-Fi 설정 화면에서 저장", "\"holiday\": dates · y0 · y1 · ym", "   → 월 1회 서버 공휴일"]],
+      "\"cfg\": ssid · pass · apikey", "   → [Save] 하면 항상 저장, 지우지 않음", "\"holiday\": dates · y0 · y1 · ym", "   → 월 1회 서버 공휴일"]],
     ["코드에 고정", "다시 업로드해야 바뀜", C.accent3, [
-      "config.h  핀 · 주기 · 옵션", "holidays_kr.h  내장 공휴일 표", "logo_mantis.h  로고 그림", "FreeSans14pt_digits.h  월 숫자 글꼴"]],
+      "config.h  핀 · 주기 · 옵션", "holidays_kr.h  내장 공휴일 표", "logo_mantis.h  로고 그림", "FreeSans14pt_digits.h · BigDigits.h  글꼴"]],
   ];
   cols.forEach((c, i) => {
     const x = 0.5 + i * 4.15;
@@ -702,15 +807,18 @@ pres.addSection({ title: "소스 코드 구조" });
     ["시간대", "config.h  TZ_INFO", "한국 \"KST-9\""],
     ["배선 핀", "config.h  PIN_EPD_*, PIN_USER_BTN", "버튼은 GPIO0~5만 deep sleep 기상 가능"],
     ["버튼 길게 누름 시간", "config.h  USER_BTN_LONG_MS", "기본 3000 ms"],
+    ["화면 스타일 / 버튼 안내 화면", "config.h  CAL_STYLE, BUTTON_BUSY_SCREEN", "안내 문구는 renderBusy(). 도트 스타일 좌표는 face_dot.h"],
     ["시계면 크기·배치", "drawFace() 상단 R, R_TRACK, R_MONTH", "tools/preview.py에도 같은 값 반영 후 미리보기"],
     ["오른쪽 패널 글자·위치", "drawSidePanel()", "y 좌표는 픽셀 단위"],
     ["월 숫자 크기", "tools/make_gfx_font.py로 글꼴 재생성", "FreeSans14pt_digits.h 교체"],
+    ["큰 날짜 글꼴", "tools/make_big_digits.ps1 (Windows 글꼴)", "BigDigits.h 교체, BIG_DATE_HIRES 0이면 예전 방식"],
+    ["설정 화면 대기 시간", "config.h  SETUP_PORTAL_TIMEOUT_SEC", "기본 180초, 조작하면 다시 시작"],
     ["임시공휴일 추가", "tools/gen_holidays.py의 EXTRA → 표 재생성", "또는 API 키 입력 시 자동 반영"],
     ["로고 교체", "assets/ 원본 → logo_mantis.h", "56×10 로고, 20×20 원형 심볼 (1비트)"],
     ["설정 화면 안내 문구", "renderSetupScreen()", "tools/preview_setup.py에도 반영"],
-  ], { x: 0.5, y: 1.4, w: 12.3, colW: [3.0, 4.6, 4.7], rowH: 0.37, fontSize: 11 });
+  ], { x: 0.5, y: 1.4, w: 12.3, colW: [3.0, 4.6, 4.7], rowH: 0.3, fontSize: 11 });
   card(s, 0.5, 6.0, 12.3, 0.65, "E8F4EC");
-  txt(s, "수정 순서: ① config.h로 해결되는지 먼저 확인  ② tools/preview.py로 화면 미리보기  ③ ✓ 컴파일  ④ DEBUG_SERIAL 1로 업로드해 시리얼 로그 확인 ([BOOT] [NTP] [RTC] [SLEEP])", { x: 0.7, y: 6.05, w: 11.9, h: 0.55, fontSize: 12, valign: "middle" });
+  txt(s, "수정 순서: ① config.h로 해결되는지 먼저 확인  ② tools/preview.py로 화면 미리보기 (도트 스타일은 tools/preview_dot)  ③ ✓ 컴파일  ④ DEBUG_SERIAL 1로 업로드해 시리얼 로그 확인 ([BOOT] [NTP] [RTC] [SLEEP])", { x: 0.7, y: 6.05, w: 11.9, h: 0.55, fontSize: 12, valign: "middle" });
 }
 
 pres.addSection({ title: "제작과 업로드" });
@@ -743,13 +851,13 @@ pres.addSection({ title: "제작과 업로드" });
   card(s, 0.5, 1.45, 6.0, 4.9);
   txt(s, "Arduino IDE", { x: 0.8, y: 1.65, w: 5.4, h: 0.45, fontSize: 20, bold: true, color: C.text2 });
   txt(s, [
-    { text: "보드 매니저: esp32 (Espressif) 설치", options: { bullet: { type: "number" }, breakLine: true } },
+    { text: "보드 매니저: esp32 (Espressif) 3.3.x 설치 (4.0은 빌드 안 됨)", options: { bullet: { type: "number" }, breakLine: true } },
     { text: "보드: ESP32C3 Dev Module", options: { bullet: { type: "number" }, breakLine: true } },
     { text: "USB CDC On Boot: Enabled", options: { bullet: { type: "number" }, breakLine: true } },
     { text: "Partition Scheme: Huge APP (3MB No OTA)", options: { bullet: { type: "number" }, breakLine: true } },
-    { text: "라이브러리: GxEPD2, Adafruit GFX, ArduinoJson(v7), WiFiManager(tzapu), QRCode(ricmoo)", options: { bullet: { type: "number" }, breakLine: true } },
+    { text: "라이브러리: GxEPD2, Adafruit GFX, ArduinoJson(v7), WiFiManager(tzapu). 스케치북 폴더는 OneDrive 밖", options: { bullet: { type: "number" }, breakLine: true } },
     { text: "EpaperMonthDayClock 폴더를 열고 업로드", options: { bullet: { type: "number" } } },
-  ], { x: 0.8, y: 2.25, w: 5.4, h: 3.9, fontSize: 14, paraSpaceAfter: 8 });
+  ], { x: 0.8, y: 2.2, w: 5.4, h: 4.05, fontSize: 14, paraSpaceAfter: 6 });
   card(s, 6.8, 1.45, 6.0, 2.6);
   txt(s, "PlatformIO", { x: 7.1, y: 1.65, w: 5.4, h: 0.45, fontSize: 20, bold: true, color: C.text2 });
   txt(s, "프로젝트 폴더를 열고 실행 (보드·라이브러리·파티션 설정 포함):", { x: 7.1, y: 2.2, w: 5.4, h: 0.6, fontSize: 13 });
@@ -760,15 +868,56 @@ pres.addSection({ title: "제작과 업로드" });
   txt(s, "deep sleep 중에는 USB 시리얼이 끊겨 있습니다. BOOT 버튼을 누른 채 RESET을 눌렀다 떼면 다운로드 모드로 들어갑니다. 업로드 후 RESET 한 번.", { x: 7.1, y: 4.9, w: 5.4, h: 1.35, fontSize: 13 });
 }
 {
+  const s = content("빌드 환경 (v1.2 확인 기준)", "제작과 업로드");
+  table(s, [
+    ["항목", "값", "주의"],
+    ["ESP32 Arduino core", "3.3.x (3.3.12 확인)", "4.0은 빌드가 깨짐. 보드 매니저에서 3.3.x로 고정"],
+    ["보드 / FQBN", "esp32:esp32:esp32c3", "CDCOnBoot=cdc, PartitionScheme=huge_app, FlashSize=4M"],
+    ["배포 빌드 추가 옵션", "UploadSpeed=921600, CPUFreq=160", "FlashFreq=80, FlashMode=qio"],
+    ["라이브러리", "GxEPD2 · Adafruit GFX · ArduinoJson v7 · WiFiManager", "QRCode는 스케치 안 사본 사용, 따로 설치하지 않음"],
+    ["라이브러리 위치", "스케치북·libraries 폴더", "OneDrive 동기화 폴더 밖에 둘 것 (파일 잠금·온라인 전용 파일로 빌드 실패)"],
+    ["config.h", "OFFLINE_TEST 0", "1이면 Wi-Fi·NTP 없이 빌드 시각으로 동작하는 테스트 펌웨어"],
+  ], { x: 0.5, y: 1.4, w: 12.3, colW: [2.6, 4.4, 5.3], rowH: 0.5, fontSize: 12 });
+  s.addShape(pres.shapes.RECTANGLE, { x: 0.5, y: 5.05, w: 12.3, h: 1.0, fill: { color: C.text1 }, line: { color: C.text1 }, objectName: nm("code") });
+  txt(s, "arduino-cli compile --fqbn esp32:esp32:esp32c3:UploadSpeed=921600,CDCOnBoot=cdc,CPUFreq=160,\n  FlashFreq=80,FlashMode=qio,FlashSize=4M,PartitionScheme=huge_app --build-path build EpaperMonthDayClock", { x: 0.7, y: 5.15, w: 11.9, h: 0.8, fontSize: 12, fontFace: "Courier New", color: C.background1 });
+  txt(s, "tools/build_release.ps1이 OFFLINE_TEST 0 확인 → 컴파일 → bin 5개를 release\\에 복사 → MANTIS_calendar_v1.2_hires_bin.zip으로 묶습니다. 테스트 모드는 tools/build_offline_test.ps1.", { x: 0.5, y: 6.2, w: 12.3, h: 0.5, fontSize: 12, color: C.accent3 });
+}
+{
+  const s = content("바이너리 굽기: 합친 파일 1개 또는 나눈 파일 4개", "제작과 업로드");
+  card(s, 0.5, 1.45, 5.6, 3.2, "E8F4EC");
+  txt(s, "A. 합친 파일 (권장)", { x: 0.75, y: 1.6, w: 5.1, h: 0.4, fontSize: 18, bold: true, color: C.text2 });
+  s.addShape(pres.shapes.RECTANGLE, { x: 0.75, y: 2.2, w: 5.1, h: 0.9, fill: { color: C.text1 }, line: { color: C.text1 }, objectName: nm("code") });
+  txt(s, "0x0      MANTIS_calendar_merged_0x0.bin", { x: 0.9, y: 2.3, w: 4.9, h: 0.7, fontSize: 12, fontFace: "Courier New", color: C.background1, valign: "middle" });
+  txt(s, "부트로더·파티션·앱이 한 파일에 들어 있어 주소 하나(0x0)에만 씁니다.", { x: 0.75, y: 3.3, w: 5.1, h: 1.2, fontSize: 13 });
+  card(s, 6.4, 1.45, 6.4, 3.2);
+  txt(s, "B. 나눈 파일 4개", { x: 6.65, y: 1.6, w: 5.9, h: 0.4, fontSize: 18, bold: true, color: C.text2 });
+  table(s, [
+    ["주소", "파일"],
+    ["0x0", "bootloader_0x0.bin"],
+    ["0x8000", "partitions_0x8000.bin"],
+    ["0xE000", "boot_app0_0xe000.bin"],
+    ["0x10000", "app_0x10000.bin"],
+  ], { x: 6.65, y: 2.2, w: 5.9, colW: [1.5, 4.4], rowH: 0.42, fontSize: 12 });
+  card(s, 0.5, 4.9, 12.3, 1.75, "FDECEC");
+  txt(s, "주의", { x: 0.75, y: 5.0, w: 11.8, h: 0.4, fontSize: 16, bold: true, color: C.accent1 });
+  txt(s, [
+    { text: "합친 파일을 0x10000 등 다른 주소에 쓰거나, 나눈 파일을 일부만 쓰면 부팅하지 않습니다", options: { bullet: true, breakLine: true } },
+    { text: "도구: esptool.py --chip esp32c3 write_flash 0x0 MANTIS_calendar_merged_0x0.bin (또는 웹 플래셔)", options: { bullet: true, breakLine: true } },
+    { text: "전체 지우기(erase all) 없이 구우면 NVS의 Wi-Fi 접속 정보가 유지됩니다", options: { bullet: true } },
+  ], { x: 0.75, y: 5.4, w: 11.8, h: 1.2, fontSize: 13, paraSpaceAfter: 3 });
+}
+{
   const s = content("컴파일 문제 해결 (Windows)", "제작과 업로드");
   table(s, [
     ["증상", "원인", "해결"],
     ["cannot execute 'cc1.exe' / cannot find -lxxx (경로에 깨진 글자)", "Windows 사용자 폴더 이름에 ™·한글 등 비영문 글자", ".arduinoIDE\\arduino-cli.yaml의 data를 C:/Arduino15, user를 C:/Arduino로 바꾸고, TEMP·TMP를 C:\\Temp로. IDE 종료 후 수정"],
-    ["GxEPD2_3C.h: No such file", "라이브러리가 스케치북의 libraries 폴더에 없음", "Library Manager로 5개 다시 설치, Preferences의 Sketchbook location 확인"],
+    ["GxEPD2_3C.h: No such file", "라이브러리가 스케치북의 libraries 폴더에 없음", "Library Manager로 4개 다시 설치, Preferences의 Sketchbook location 확인"],
+    ["esp32 core 4.0에서 컴파일 오류", "core 4.0의 API 변경", "보드 매니저에서 esp32 3.3.x(3.3.12)로 내림"],
+    ["빌드 중 파일 접근 오류·간헐적 실패", "스케치북/libraries가 OneDrive 폴더 안", "스케치북 위치를 C:\\Arduino 등 OneDrive 밖으로 옮기고 라이브러리 재설치"],
     ["사용률 81%, 최대 1,310,720 바이트", "기본 파티션 (OTA 포함)", "Tools → Partition Scheme → Huge APP (3MB No OTA) → 약 33%"],
     ["포트가 안 잡힘", "deep sleep 중 USB 꺼짐, 충전 전용 케이블", "BOOT 누른 채 RESET, 데이터 케이블 사용"],
     ["첫 컴파일이 수 분 걸림", "esp32 코어 전체를 처음 컴파일", "정상. 두 번째부터 수십 초"],
-  ], { x: 0.5, y: 1.45, w: 12.3, colW: [3.4, 3.4, 5.5], rowH: 0.75, fontSize: 12 });
+  ], { x: 0.5, y: 1.4, w: 12.3, colW: [3.4, 3.4, 5.5], rowH: 0.66, fontSize: 12 });
 }
 {
   const s = content("첫 실행 점검표", "제작과 업로드");
@@ -776,8 +925,8 @@ pres.addSection({ title: "제작과 업로드" });
     ["화면", "QR 설정 화면이 뜬다 (Wi-Fi 미설정 상태)"],
     ["Wi-Fi", "휴대폰으로 설정 후 캘린더가 표시된다"],
     ["시리얼", "[NTP] synced, [HOL] 2026: N holidays 로그 (API 키 입력 시)"],
-    ["버튼 짧게", "깨어나서 동기화 후 화면을 다시 그린다"],
-    ["버튼 3초", "QR 설정 화면으로 들어간다"],
+    ["버튼 짧게", "Updating 안내가 뜨고, 동기화 후 캘린더를 다시 그린다"],
+    ["버튼 3초", "QR 설정 화면, 3분 그대로 두면 달력으로 돌아온다"],
     ["절전", "deep sleep 전류 50 µA 이하 (µA 레인지로 측정)"],
     ["다음 날", "00:00:30에 날짜가 바뀐다"],
     ["1주 후", "SYNC on 날짜와 rtc ppm 값이 갱신된다"],
@@ -824,10 +973,11 @@ pres.addSection({ title: "제작과 업로드" });
   txt(s, [
     { text: "부품 실측 후 케이스 치수 확정 → 3D 모델링·시제품 출력", options: { bullet: true, breakLine: true } },
     { text: "실제 deep sleep 전류 측정 → 배터리 수명 재계산", options: { bullet: true, breakLine: true } },
+    { text: "v1.2 실기 테스트: 설정 화면 3분 전환 · 대기 중 접속 유지 · Wi-Fi 저장값 유지", options: { bullet: true, breakLine: true } },
     { text: "공휴일 API 키 발급 후 서버 공휴일 동작 확인", options: { bullet: true, breakLine: true } },
     { text: "소스 저장소 공개 · KC 인증 확인 → 판매", options: { bullet: true, breakLine: true } },
     { text: "(선택) 배터리 전압 측정 회로 추가 → 잔량 표시", options: { bullet: true } },
-  ], { x: 0.8, y: 3.0, w: 11, h: 2.6, fontSize: 18, color: C.background2, paraSpaceAfter: 12 });
+  ], { x: 0.8, y: 2.9, w: 11.5, h: 3.4, fontSize: 18, color: C.background2, paraSpaceAfter: 10 });
 }
 
 (async () => {

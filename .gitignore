@@ -11,3 +11,6 @@ Thumbs.db
 # 개인 설정 (Wi-Fi 비밀번호, API 키를 커밋하지 않도록)
 config.local.h
 *.pdf
+# 배포 빌드 결과 (tools/build_release.ps1)
+release/
+MANTIS_calendar_*_bin.zip

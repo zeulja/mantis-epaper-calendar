@@ -13,7 +13,7 @@
 #define WIFI_PASS      ""
 
 // ---- Wi-Fi 설정 모드 ----
-#define SETUP_PORTAL_TIMEOUT_SEC  600   // 10분 동안 설정 없으면 절전
+#define SETUP_PORTAL_TIMEOUT_SEC  180   // 3분 동안 입력 없으면 달력 화면으로 전환 (대기 중에는 절전 안 함)
 #define PIN_USER_BTN   5                // 사용자 버튼 (GPIO5 ─ 스위치 ─ GND, 1MΩ 풀업). -1 = 없음
                                         //   짧게: 시간 동기화 + 화면 갱신 / 3초: Wi-Fi 설정
 #define USER_BTN_LONG_MS 3000
@@ -72,5 +72,27 @@
 #define MONTH_INVERT_CURRENT 0   // 1: 이번 달 숫자를 검정 원으로 반전 표시
 #define MONTH_HAND_SMOOTH 0   // 0: 월침을 해당 월 숫자에 고정 (1이면 날짜 진행에 따라 다음 달 쪽으로 이동)
 
+// ---- 화면 스타일 ----
+// 0 : 기존 (FreeSans 글꼴, 매끈한 선)  ← 기본
+// 1 : 도트 매트릭스 (200x120 논리 화면을 4px 둥근 점으로, 선·글자 2점 굵기)
+#define CAL_STYLE 0
+
+// 오른쪽 큰 날짜 숫자: 1 = 고해상도 전용 글꼴(BigDigits.h, 매끈함), 0 = 24pt 글꼴 3배 확대(계단 보임)
+#define BIG_DATE_HIRES 1
+
+// ---- 버튼 기상 안내 ----
+// 1 : 사이드 버튼을 짧게 눌러 깨우면 "UPDATING" 화면을 먼저 띄우고, 동기화 후 캘린더로 다시 그림
+//     (3색 패널은 부분 갱신이 없어 전체 갱신이 1번 더 들어감: 버튼 1회 ≈ 35~45초)
+// 0 : 바로 동기화 + 캘린더 갱신 (기존 동작)
+// 자정 타이머 기상에는 영향 없음
+#define BUTTON_BUSY_SCREEN 1
+
 // 시리얼 로그
 #define DEBUG_SERIAL   1
+
+// ---- Wi-Fi 없는 테스트 모드 ----
+// 1: Wi-Fi 설정 화면과 NTP 동기화를 모두 건너뛰고, 전원을 처음 켜거나 RESET 할 때
+//    test_time.h 의 TEST_EPOCH_UTC(빌드할 때 PC 시각으로 생성)로 시계를 맞춘다.
+//    deep sleep 동안은 내부 RTC로 시간이 계속 흐른다. RESET 하면 빌드 시각으로 되돌아간다.
+// 0: 원래 동작 (제품용)
+#define OFFLINE_TEST   0
