@@ -34,6 +34,12 @@
 #include <Fonts/FreeSansBold24pt7b.h>
 
 #include "config.h"
+#if OFFLINE_TEST
+#include "test_time.h"   // TEST_EPOCH_UTC: 빌드 직전에 PC 시각으로 생성
+#endif
+#if BIG_DATE_HIRES
+#include "BigDigits.h"   // 큰 날짜용 고해상도 숫자 글꼴 (tools/make_big_digits.ps1 로 생성)
+#endif
 #include "holidays_kr.h"
 #include "logo_mantis.h"
 #include "FreeSans14pt_digits.h"   // 월 숫자용 (18pt 의 80%)
@@ -47,7 +53,7 @@
 #include "wifi_config.h"      // Wi-Fi/API 키 저장값 (NVS)
 #include "holiday_server.h"   // 서버 공휴일 (LOG 매크로 이후에 포함)
 #include <WiFiManager.h>
-#include <qrcode.h>
+#include "ricmoo_qrcode.h"  // ESP32 core qrcode.h 와 이름이 겹쳐 사본 사용
 
 // ------------------------------------------------------------
 // 디스플레이 (전체 프레임 버퍼: 800x480 → 흑/적 각 48KB)
@@ -401,7 +407,11 @@ static void drawSidePanel(const struct tm& t, bool lastSyncOk) {
   display.fillRect(X0 + 40, 148, X1 - X0 - 80, 2, C_BLACK);
 
   snprintf(buf, sizeof buf, "%d", mday);
+#if BIG_DATE_HIRES
+  drawCentered(buf, XC, 235, &BigDigits, red ? C_RED : C_BLACK);
+#else
   drawCentered(buf, XC, 235, &FreeSansBold24pt7b, red ? C_RED : C_BLACK, 3);
+#endif
 
   display.fillRect(X0 + 40, 318, X1 - X0 - 80, 2, C_BLACK);
   drawCentered(WEEKDAY_NAMES[t.tm_wday], XC, 352, &FreeSansBold12pt7b, red ? C_RED : C_BLACK);
@@ -428,6 +438,11 @@ static void drawSidePanel(const struct tm& t, bool lastSyncOk) {
   display.setTextSize(1);
   display.setTextColor(lastSyncOk ? C_BLACK : C_RED);
   struct tm ls; time_t lse = lastSyncEpoch; localtime_r(&lse, &ls);
+#if OFFLINE_TEST
+  if (true)
+    snprintf(buf, sizeof buf, "TEST MODE (no Wi-Fi) set %02d/%02d", ls.tm_mon + 1, ls.tm_mday);
+  else
+#endif
   if (lastSyncOk)
     snprintf(buf, sizeof buf, "SYNC on %02d/%02d  rtc %+.0fppm",
              ls.tm_mon + 1, ls.tm_mday, (clockRatio - 1.0) * 1e6);
@@ -473,16 +488,43 @@ static void epdEnd() {
   epdPower(false);
 }
 
+#if CAL_STYLE == 1
+#include "face_dot.h"   // 도트 매트릭스 화면 (drawFace/drawSidePanel 대신)
+#endif
+
 static void renderCalendar(const struct tm& t, bool lastSyncOk) {
   epdBegin();
   display.setFullWindow();
   display.firstPage();
   do {
     display.fillScreen(C_WHITE);
+#if CAL_STYLE == 1
+    if (!dotface::drawAll(t, lastSyncOk)) {   // 힙 부족 시 기존 스타일로
+      drawFace(t);
+      drawSidePanel(t, lastSyncOk);
+    }
+#else
     drawFace(t);
     drawSidePanel(t, lastSyncOk);
+#endif
   } while (display.nextPage());
   epdEnd();
+}
+
+// 버튼으로 깨어났을 때 먼저 보여 주는 "업데이트 중" 화면 (3색 패널이라 전체 갱신 1회 추가)
+static void renderBusy() {
+#if CAL_STYLE == 1
+  epdBegin();
+  display.setFullWindow();
+  display.firstPage();
+  do {
+    display.fillScreen(C_WHITE);
+    dotface::drawBusy();
+  } while (display.nextPage());
+  epdEnd();
+#else
+  renderNotice("Updating...", "Syncing time over Wi-Fi.", "Please wait about 30 seconds.");
+#endif
 }
 
 // 제목 + 안내 2줄 + 로고만 있는 단순 안내 화면
@@ -563,7 +605,7 @@ static void renderSetupScreen(const String& ap, const String& pw) {
     display.setFont(nullptr);
     display.setTextSize(1);
     display.setTextColor(C_BLACK);
-    display.setCursor(X, 384); display.print("No input for 10 minutes -> power saving mode.");
+    display.setCursor(X, 384); display.print("No input for 3 minutes -> calendar screen.");
     display.setCursor(X, 398); display.print("To set up again: hold the side button");
     display.setCursor(X, 412); display.print("for 3 seconds.");
     display.drawBitmap(800 - 20 - LOGO_MANTIS_W, 458, LOGO_MANTIS, LOGO_MANTIS_W, LOGO_MANTIS_H, C_BLACK);
@@ -571,33 +613,54 @@ static void renderSetupScreen(const String& ap, const String& pw) {
   epdEnd();
 }
 
-// 설정 포털 실행. 성공(공유기 접속 + 저장)하면 true
+// 설정 포털 실행. 사용자가 Wi-Fi 정보를 [Save] 했으면 true
+//  - 대기 중에는 절전하지 않음 (CPU 상시 동작 + Wi-Fi 모뎀 절전 끔)
+//  - 입력 없이 SETUP_PORTAL_TIMEOUT_SEC 지나면 false (저장된 정보는 그대로 유지)
+//  - [Save] 하면 공유기 접속 성공 여부와 관계없이 바로 NVS에 저장
+static bool s_portalSaved = false;
+
 static bool runSetupPortal() {
   const String ap = setupApName(), pw = setupApPass();
-  LOG("[SETUP] portal %s / %s\n", ap.c_str(), pw.c_str());
+  LOG("[SETUP] portal %s / %s (timeout %d s)\n", ap.c_str(), pw.c_str(), SETUP_PORTAL_TIMEOUT_SEC);
   renderSetupScreen(ap, pw);
 
+  s_portalSaved = false;
   WiFiManager wm;
   wm.setDebugOutput(DEBUG_SERIAL);
   wm.setTitle("MANTIS Calendar");
-  wm.setConfigPortalTimeout(SETUP_PORTAL_TIMEOUT_SEC);
+  wm.setConfigPortalTimeout(SETUP_PORTAL_TIMEOUT_SEC);   // 페이지 조작이 있으면 타이머 재시작
   wm.setConnectTimeout(20);
   wm.setCaptivePortalEnable(true);
+  wm.setBreakAfterConfig(true);                          // 접속 실패해도 [Save] 하면 빠져나옴
+  wm.setAPCallback([](WiFiManager*) {
+    WiFi.setSleep(false);                                // 설정 대기 중 Wi-Fi 모뎀 절전 끔
+    LOG("[SETUP] AP started, modem sleep off\n");
+  });
+  wm.setSaveConfigCallback([]() { s_portalSaved = true; });
   std::vector<const char*> menu = {"wifi", "exit"};
   wm.setMenu(menu);
   WiFiManagerParameter pKey("apikey", "Holiday API key (optional, data.go.kr encoding key)",
                             g_apiKey.c_str(), 200);
   wm.addParameter(&pKey);
 
-  bool ok = wm.startConfigPortal(ap.c_str(), pw.c_str());
-  if (ok && WiFi.status() == WL_CONNECTED) {
+  bool connected = wm.startConfigPortal(ap.c_str(), pw.c_str());
+  bool ok = false;
+  if (connected && WiFi.status() == WL_CONNECTED) {
     cfgSave(WiFi.SSID(), WiFi.psk(), String(pKey.getValue()));
-    LOG("[SETUP] saved SSID %s\n", WiFi.SSID().c_str());
-  } else {
-    ok = false;
-    LOG("[SETUP] timeout / cancelled\n");
+    ok = true;
+    LOG("[SETUP] connected, saved SSID %s\n", WiFi.SSID().c_str());
+  } else if (s_portalSaved) {
+    // 입력은 했지만 이번에 접속 실패 → 그래도 저장해 두고 다음 동기화 때 다시 시도
+    String ssid = wm.getWiFiSSID(), pass = wm.getWiFiPass();
+    if (ssid.length()) {
+      cfgSave(ssid, pass, String(pKey.getValue()));
+      ok = true;
+      LOG("[SETUP] connect failed, but saved SSID %s\n", ssid.c_str());
+    }
   }
-  WiFi.disconnect(true);
+  if (!ok) LOG("[SETUP] no input for %d s -> keep saved Wi-Fi (%s)\n",
+               SETUP_PORTAL_TIMEOUT_SEC, cfgHaveWifi() ? g_wifiSsid.c_str() : "none");
+  WiFi.disconnect(true, false);                          // 저장된 접속 정보는 지우지 않음
   WiFi.mode(WIFI_OFF);
   return ok;
 }
@@ -701,6 +764,11 @@ void setup() {
     lastSyncEpoch = 0; clockRatio = 1.0; plannedSleepUs = 0; sleepStartUs = 0;
     lastDrawnYmd = 0; syncFailCount = 0; errorShown = false; lastDrawnSyncOk = true;
     LOG("\n[BOOT] cold boot\n");
+#if OFFLINE_TEST
+    setNowUs((int64_t)TEST_EPOCH_UTC * 1000000LL);   // 테스트용 시각 (빌드 시각)
+    lastSyncEpoch = (time_t)TEST_EPOCH_UTC;          // "시간 있음"으로 취급
+    LOG("[TEST] offline mode: clock set to build time %ld (UTC)\n", (long)TEST_EPOCH_UTC);
+#endif
   } else {
     LOG("\n[BOOT] wake from deep sleep\n");
     applySleepDriftCorrection();
@@ -715,17 +783,29 @@ void setup() {
     wantSetup = userButtonLongPress();
     manualRefresh = !wantSetup;
     LOG("[BTN] %s\n", wantSetup ? "long press -> Wi-Fi setup" : "short press -> sync + refresh");
+#if BUTTON_BUSY_SCREEN && !OFFLINE_TEST
+    if (manualRefresh) renderBusy();                    // 버튼 기상만: 동작 중 안내 (타이머 기상은 바로 갱신)
+#endif
   }
   if (!wantSetup && esp_reset_reason() != ESP_RST_DEEPSLEEP)
     wantSetup = bootButtonRequested();                   // 예비: RESET 후 BOOT 버튼 → 재설정
+#if OFFLINE_TEST
+  if (wantSetup) LOG("[TEST] offline mode: Wi-Fi setup skipped\n");
+  wantSetup = false;                                     // 테스트 모드: 설정 화면 건너뜀
+#endif
+  bool forceRedraw = false;                               // 설정 화면을 달력으로 덮어써야 함
   if (wantSetup) {
-    if (!runSetupPortal()) {
-      renderNotice("Setup timed out", "Sleeping to save power.",
-                   "Hold the side button for 3 s to set up Wi-Fi again.");
+    if (runSetupPortal()) {
+      lastSyncEpoch = 0;                                 // 새 Wi-Fi로 바로 시간 동기화
+    } else if (!cfgHaveWifi() && !timeLooksValid(time(nullptr))) {
+      // 저장된 Wi-Fi도, 알고 있는 시각도 없음 → 날짜를 알 수 없어 달력을 그릴 수 없음
+      renderNotice("Wi-Fi not set up", "The date cannot be shown without Wi-Fi.",
+                   "Hold the side button for 3 s to set up Wi-Fi.");
       deepSleepForever();
     }
-    lastSyncEpoch = 0;                                   // 바로 시간 동기화
+    // 입력 없이 시간 초과 → 저장된 Wi-Fi / 현재 시각으로 달력 화면 표시
     lastDrawnYmd = 0;
+    forceRedraw = true;
   }
 
   holidaySrvLoad();   // NVS에 저장된 서버 공휴일 불러오기
@@ -737,6 +817,9 @@ void setup() {
   bool haveTime = timeLooksValid(now) && lastSyncEpoch > 0;
   bool syncDue  = !haveTime || manualRefresh || (now - lastSyncEpoch >= (time_t)SYNC_INTERVAL_SEC);
   bool lastSyncOk = (syncFailCount == 0);
+#if OFFLINE_TEST
+  syncDue = false;                                       // 테스트 모드: NTP 시도 안 함
+#endif
 
   if (syncDue) {
     if (syncTimeWithNtp()) { syncFailCount = 0; lastSyncOk = true; }
@@ -747,7 +830,7 @@ void setup() {
 
   // ---- 2) 시간을 한 번도 못 얻었으면 안내 화면 후 재시도 ----
   if (!haveTime) {
-    if (!errorShown) {
+    if (!errorShown || manualRefresh || forceRedraw) {   // UPDATING / 설정 화면을 안내로 덮어씀
       renderNotice("Wi-Fi / time sync failed", "Retrying every 30 minutes.",
                    "To change Wi-Fi: hold the side button for 3 s.");
       errorShown = true;
@@ -764,7 +847,7 @@ void setup() {
       t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
 
   // 날짜가 바뀌었거나, 동기화 성공/실패 표시가 바뀌었을 때만 갱신 (3색 패널 1회 ≈ 20초)
-  if (ymd != lastDrawnYmd || lastSyncOk != lastDrawnSyncOk || manualRefresh) {
+  if (ymd != lastDrawnYmd || lastSyncOk != lastDrawnSyncOk || manualRefresh || forceRedraw) {
     renderCalendar(t, lastSyncOk);
     lastDrawnYmd = ymd;
     lastDrawnSyncOk = lastSyncOk;
