@@ -29,7 +29,7 @@ for i, (a, b) in enumerate(steps):
     if b: g.text((X + 28, y + 20), b, font=f(9), fill=B, anchor="ls")
     y += 62
 g.rectangle([X, 372, X + 369, 372], fill=B)
-for yy, t in ((384, "No input for 10 minutes -> power saving mode."), (398, "To set up again: hold the side button"), (412, "for 3 seconds.")):
+for yy, t in ((384, "No input for 3 minutes -> calendar screen."), (398, "To set up again: hold the side button"), (412, "for 3 seconds.")):
     g.text((X, yy), t, fill=B)
 lg = Image.open(ROOT + "/assets/mantis_logo_1bit.png").convert("L")
 img.paste(B, (800 - 20 - lg.width, 458), Image.eval(lg, lambda v: 255 - v))

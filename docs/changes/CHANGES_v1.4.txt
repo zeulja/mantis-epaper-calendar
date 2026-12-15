@@ -1,0 +1,27 @@
+v1.4 (2026-12-06) - 최종 통합판: 미뤄 둔 요구사항 모두 반영
+1. USB 연결 중 깨어 있기 (config.h USB_STAY_AWAKE 1)
+   - PC 등 USB 호스트에 연결돼 있으면 deep sleep 하지 않고 깨어 있음. 자정 갱신·버튼 동작은 그대로
+   - USB 를 빼면(약 1초) 다음 갱신까지 남은 시간만큼 원래대로 deep sleep
+   - 판단은 USB 데이터 신호(HWCDC::isPlugged). 충전 전용 어댑터는 "연결 안 됨"으로 보고 평소처럼 잠듦
+2. 사각 다이얼: 이번 달이 아닌 월 숫자는 약 1.5px 검정 외곽선만, 이번 달은 채움 (시안 M1, MONTH_OUTLINE_OTHERS 1)
+   - 새 글꼴 SqMonthRing (tools/gen_square_fonts.py 에 추가, 기존 글꼴은 그대로 재생성됨을 확인)
+3. 외부 RTC DS3231 (ZS-042) 지원 (RTC_DS3231 1, ext_rtc.h)
+   - 배선: VCC → GPIO0 (HAT PWR 와 공용, 깨어 있을 때만 전원), SDA → GPIO20, SCL → GPIO21, CR2032 백업 필수
+   - 깨어날 때마다 DS3231 시각으로 시계를 맞춤 (내부 RTC 오차 보정 불필요)
+   - NTP 동기화·휴대폰 시각 설정 때 DS3231 에 기록 (UTC, OSF 지움, 32kHz 출력 끔)
+   - RTC 가 없거나 시간이 무효(OSF)면 v1.3 과 같은 방식(내부 RTC + 오차율 학습)으로 동작
+   - 상태 줄: "SYNC on mm/dd  DS3231" / "TIME from DS3231" / 실패 시 끝에 " RTC"
+4. Wi-Fi 없이 휴대폰으로 시계 맞추기 (PHONE_TIME_SET 1, phone_time_js.h)
+   - 설정 화면(QR)으로 휴대폰이 설정 페이지에 들어오면 JS 가 휴대폰의 현재 시각·시간대를 /settime 으로 보내 자동으로 맞춤
+     ("Set clock from this phone" 버튼으로 다시 보낼 수 있음). Wi-Fi 가 없으면 "Clock set" 확인 후 [Exit]
+   - 시간대는 NVS(cfg/tz)에 저장. UTC+9 이면 KST-9, 그 밖에는 고정 오프셋 (서머타임 자동 전환 없음)
+   - Wi-Fi 정보가 없어도 시각을 알고 있으면(휴대폰·DS3231) 설정 화면 없이 달력 표시, NTP 시도 안 함
+   - 다시 맞추기: 버튼 3초 → QR → 페이지 열기
+   - 상태 줄: "TIME set by phone mm/dd"
+5. 그 밖
+   - 버튼 짧게: Wi-Fi 가 없으면 "Updating" 화면 없이 바로 다시 그림
+   - 설정 화면·안내 화면 문구 갱신, 새 Wi-Fi 저장 시 시각을 지우지 않고 바로 동기화
+   - USB 로 깨어 있던 기간이 섞이면 다음 동기화의 내부 RTC 오차율 학습을 건너뜀
+   - 펌웨어 구조: setup() 본문을 runCycle() 로 옮김 (deep sleep 기상과 USB 깨어 있음 모두 같은 흐름)
+   - 전원 기준 변경 (문서): CR123A → LM66100(CE→VOUT, ST→GND) → 커패시터 → SuperMini 3V3. 18650·TP4056·전원 스위치 없음
+   그 밖의 동작(자정 갱신, 주 1회 NTP, 공휴일, Wi-Fi 설정 3분)은 v1.3 과 같음
