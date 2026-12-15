@@ -11,6 +11,7 @@
 #include <Preferences.h>
 
 static String g_wifiSsid, g_wifiPass, g_apiKey;
+static String g_tz;   // v1.4: 휴대폰에서 받은 시간대 (POSIX TZ, 비면 config.h 의 TZ_INFO)
 
 static void cfgLoad() {
   Preferences p;
@@ -18,6 +19,7 @@ static void cfgLoad() {
     g_wifiSsid = p.getString("ssid", "");
     g_wifiPass = p.getString("pass", "");
     g_apiKey   = p.getString("apikey", "");
+    g_tz       = p.getString("tz", "");
     p.end();
   }
   if (g_wifiSsid.isEmpty() && strlen(WIFI_SSID) > 0) { g_wifiSsid = WIFI_SSID; g_wifiPass = WIFI_PASS; }
@@ -33,6 +35,17 @@ static void cfgSave(const String& ssid, const String& pass, const String& apiKey
   p.end();
   g_wifiSsid = ssid; g_wifiPass = pass; g_apiKey = apiKey;
 }
+
+// 휴대폰 시간대 저장 (Wi-Fi 정보는 건드리지 않음)
+static void cfgSaveTz(const String& tz) {
+  Preferences p;
+  if (!p.begin("cfg", false)) return;
+  p.putString("tz", tz);
+  p.end();
+  g_tz = tz;
+}
+
+static const char* cfgTz() { return g_tz.length() ? g_tz.c_str() : TZ_INFO; }
 
 static bool cfgHaveWifi() { return g_wifiSsid.length() > 0; }
 
